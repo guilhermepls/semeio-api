@@ -16,6 +16,12 @@ export class ArmazenamentoEmMemoria extends ArmazenamentoDados {
     this.estado = normalizar(structuredClone(dadosIniciais))
   }
 
+  async aoAlterar() {}
+
+  carregar(dados) {
+    this.estado = normalizar(structuredClone(dados))
+  }
+
   async listarHabitos() {
     return structuredClone(this.estado.habitos)
   }
@@ -31,6 +37,7 @@ export class ArmazenamentoEmMemoria extends ArmazenamentoDados {
       if (indice >= 0) this.estado.habitos[indice] = structuredClone(dados)
       else this.estado.habitos.push(structuredClone(dados))
     }
+    await this.aoAlterar()
   }
 
   async removerHabito(id) {
@@ -38,6 +45,7 @@ export class ArmazenamentoEmMemoria extends ArmazenamentoDados {
     this.estado.registros = this.estado.registros.filter(
       (r) => r.habitoId !== id,
     )
+    await this.aoAlterar()
   }
 
   async listarRegistrosEntre(inicio, fim) {
@@ -52,6 +60,7 @@ export class ArmazenamentoEmMemoria extends ArmazenamentoDados {
     )
     if (indice >= 0) this.estado.registros[indice] = structuredClone(dados)
     else this.estado.registros.push(structuredClone(dados))
+    await this.aoAlterar()
   }
 
   async buscarDia(data) {
@@ -69,10 +78,12 @@ export class ArmazenamentoEmMemoria extends ArmazenamentoDados {
     const indice = this.estado.dias.findIndex((d) => d.data === dados.data)
     if (indice >= 0) this.estado.dias[indice] = structuredClone(dados)
     else this.estado.dias.push(structuredClone(dados))
+    await this.aoAlterar()
   }
 
   async removerDia(data) {
     this.estado.dias = this.estado.dias.filter((d) => d.data !== data)
+    await this.aoAlterar()
   }
 
   async exportarTudo() {
@@ -80,6 +91,7 @@ export class ArmazenamentoEmMemoria extends ArmazenamentoDados {
   }
 
   async substituirTudo(dados) {
-    this.estado = normalizar(structuredClone(dados))
+    this.carregar(dados)
+    await this.aoAlterar()
   }
 }
