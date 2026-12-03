@@ -6,6 +6,7 @@ import { ControladorDias } from './controladores/ControladorDias.js'
 import { ControladorHabitos } from './controladores/ControladorHabitos.js'
 import { ControladorRegistros } from './controladores/ControladorRegistros.js'
 import { ValidadorDeData } from './dominio/ValidadorDeData.js'
+import { BarramentoEventos } from './eventos/BarramentoEventos.js'
 import { rotaNaoEncontrada, tratadorDeErros } from './middlewares/erros.js'
 import { criarRotas } from './rotas/rotas.js'
 import { ServicoAcompanhamento } from './servicos/ServicoAcompanhamento.js'
@@ -14,13 +15,20 @@ import { ServicoDias } from './servicos/ServicoDias.js'
 import { ServicoHabitos } from './servicos/ServicoHabitos.js'
 import { ServicoRegistros } from './servicos/ServicoRegistros.js'
 
-export function criarApp({ armazenamento, relogio, origemPermitida }) {
+export function criarApp({
+  armazenamento,
+  relogio,
+  origemPermitida,
+  eventos = new BarramentoEventos(),
+}) {
   const validadorDeData = new ValidadorDeData(relogio)
 
   const controladores = {
-    habitos: new ControladorHabitos(new ServicoHabitos(armazenamento, relogio)),
+    habitos: new ControladorHabitos(
+      new ServicoHabitos(armazenamento, relogio, eventos),
+    ),
     registros: new ControladorRegistros(
-      new ServicoRegistros(armazenamento, validadorDeData),
+      new ServicoRegistros(armazenamento, validadorDeData, eventos),
     ),
     dias: new ControladorDias(new ServicoDias(armazenamento, validadorDeData)),
     acompanhamento: new ControladorAcompanhamento(
