@@ -3,9 +3,10 @@ import { ErroNaoEncontrado } from '../dominio/erros.js'
 import { RegistroHabito } from '../dominio/RegistroHabito.js'
 
 export class ServicoRegistros {
-  constructor(armazenamento, validadorDeData) {
+  constructor(armazenamento, validadorDeData, eventos = null) {
     this.armazenamento = armazenamento
     this.validadorDeData = validadorDeData
+    this.eventos = eventos
   }
 
   async listarDoDia(data) {
@@ -22,7 +23,9 @@ export class ServicoRegistros {
     }
 
     const registro = new RegistroHabito({ data, habitoId, feito })
-    await this.armazenamento.salvarRegistro(registro.paraDados())
-    return registro.paraDados()
+    const dados = registro.paraDados()
+    await this.armazenamento.salvarRegistro(dados)
+    this.eventos?.notificar('registro.marcado', dados)
+    return dados
   }
 }

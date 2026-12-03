@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { ArmazenamentoEmMemoria } from '../src/armazenamento/ArmazenamentoEmMemoria.js'
 import { ValidadorDeData } from '../src/dominio/ValidadorDeData.js'
+import { BarramentoEventos } from '../src/eventos/BarramentoEventos.js'
 import { ServicoRegistros } from '../src/servicos/ServicoRegistros.js'
 
 const relogio = { hoje: () => '2026-10-20' }
 const DIA = '2026-10-15'
 const OUTRO_DIA = '2026-10-16'
 
-function montar() {
+function montar(eventos = null) {
   const armazenamento = new ArmazenamentoEmMemoria({
     habitos: [
       { id: 'h1', nome: 'Ler', tipo: 'comum', mes: '2026-10', arquivado: false },
@@ -15,7 +16,7 @@ function montar() {
       { id: 'h3', nome: 'Antigo', tipo: 'comum', mes: '2026-10', arquivado: true },
     ],
   })
-  return new ServicoRegistros(armazenamento, new ValidadorDeData(relogio))
+  return new ServicoRegistros(armazenamento, new ValidadorDeData(relogio), eventos)
 }
 
 describe('marcar', () => {
@@ -95,6 +96,38 @@ describe('marcar', () => {
     await expect(servico.marcar(DIA, 'h3', true)).rejects.toThrow(
       'Hábito não encontrado.',
     )
+  })
+
+  it('notifica evento "registro.marcado" ao salvar com sucesso', async () => {
+    const eventos = new BarramentoEventos()
+    const recebidos = []
+    eventos.inscrever('registro.marcado', {
+      atualizar: (evento, dados) => recebidos.push({ evento, dados }),
+    })
+
+    const servico = montar(eventos)
+    await servico.marcar(DIA, 'h1', true)
+
+    expect(recebidos).toEqual([
+      { evento: 'registro.marcado', dados: { data: DIA, habitoId: 'h1', feito: true } },
+    ])
+  })
+
+  it('não notifica evento quando a marcação falha', async () => {
+    const eventos = new BarramentoEventos()
+    const recebidos = []
+    eventos.inscrever('registro.marcado', {
+      atualizar: (evento, dados) => recebidos.push({ evento, dados }),
+    })
+
+    const servico = montar(eventos)
+    await expect(servico.marcar('2026-10-21', 'h1', true)).rejects.toMatchObject({
+      status: 422,
+    })
+    await expect(servico.marcar(DIA, 'h3', true)).rejects.toMatchObject({
+      status: 404,
+    })
+    expect(recebidos).toHaveLength(0)
   })
 })
 
