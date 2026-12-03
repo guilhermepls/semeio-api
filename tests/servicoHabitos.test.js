@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ArmazenamentoEmMemoria } from '../src/armazenamento/ArmazenamentoEmMemoria.js'
+import { BarramentoEventos } from '../src/eventos/BarramentoEventos.js'
 import { ServicoHabitos } from '../src/servicos/ServicoHabitos.js'
 
 const relogio = { hoje: () => '2026-11-28' }
@@ -59,5 +60,49 @@ describe('ServicoHabitos', () => {
     await servico.arquivar(a.id)
     expect(await servico.listarAtivos()).toHaveLength(0)
     await expect(servico.criar({ nome: 'A', tipo: 'comum' })).resolves.toBeTruthy()
+  })
+
+  it('notifica eventos ao criar, editar, promover, arquivar e excluir', async () => {
+    const eventos = new BarramentoEventos()
+    const recebidos = []
+    const observador = { atualizar: (evento, dados) => recebidos.push({ evento, dados }) }
+    for (const nome of [
+      'habito.criado',
+      'habito.editado',
+      'habito.objetivoDefinido',
+      'habito.arquivado',
+      'habito.excluido',
+    ]) {
+      eventos.inscrever(nome, observador)
+    }
+
+    const comEventos = new ServicoHabitos(new ArmazenamentoEmMemoria(), relogio, eventos)
+    const criado = await comEventos.criar({ nome: 'Ler', tipo: 'comum' })
+    const editado = await comEventos.editar(criado.id, { nome: 'Ler livros', tipo: 'comum' })
+    const promovido = await comEventos.definirObjetivo(criado.id)
+    await comEventos.arquivar(criado.id)
+    await comEventos.excluir(criado.id)
+
+    expect(recebidos).toEqual([
+      { evento: 'habito.criado', dados: criado },
+      { evento: 'habito.editado', dados: editado },
+      { evento: 'habito.objetivoDefinido', dados: promovido },
+      { evento: 'habito.arquivado', dados: { id: criado.id } },
+      { evento: 'habito.excluido', dados: { id: criado.id } },
+    ])
+  })
+
+  it('não notifica eventos quando a operação falha por validação ou conflito', async () => {
+    const eventos = new BarramentoEventos()
+    const recebidos = []
+    eventos.inscrever('habito.criado', {
+      atualizar: (evento, dados) => recebidos.push({ evento, dados }),
+    })
+
+    const comEventos = new ServicoHabitos(new ArmazenamentoEmMemoria(), relogio, eventos)
+    await expect(comEventos.criar({ nome: '', tipo: 'comum' })).rejects.toMatchObject({
+      status: 422,
+    })
+    expect(recebidos).toHaveLength(0)
   })
 })
