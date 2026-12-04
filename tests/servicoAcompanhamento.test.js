@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { ArmazenamentoEmMemoria } from '../src/armazenamento/ArmazenamentoEmMemoria.js'
+import { SequenciaObjetivoDoMes } from '../src/estrategias/SequenciaObjetivoDoMes.js'
 import { ServicoAcompanhamento } from '../src/servicos/ServicoAcompanhamento.js'
 
 const HOJE = '2026-10-20'
 
-function montar({ hoje = HOJE, habitos = [], registros = [], dias = [] } = {}) {
+function montar({
+  hoje = HOJE,
+  habitos = [],
+  registros = [],
+  dias = [],
+  estrategiaSequencia,
+} = {}) {
   return new ServicoAcompanhamento(
     new ArmazenamentoEmMemoria({ habitos, registros, dias }),
     { hoje: () => hoje },
+    estrategiaSequencia,
   )
 }
 
@@ -91,6 +99,27 @@ describe('sequenciaAtual', () => {
       ],
     })
     expect(await servico.sequenciaAtual()).toEqual({ sequencia: 3 })
+  })
+
+  it('permite trocar o critério de sequência com SequenciaObjetivoDoMes', async () => {
+    const servico = montar({
+      habitos: [hab('a'), hab('obj', { tipo: 'objetivo' })],
+      registros: [
+        { data: '2026-10-20', habitoId: 'obj', feito: true },
+        { data: '2026-10-19', habitoId: 'obj', feito: true },
+      ],
+      estrategiaSequencia: new SequenciaObjetivoDoMes(),
+    })
+    expect(await servico.sequenciaAtual()).toEqual({ sequencia: 2 })
+  })
+
+  it('devolve zero com SequenciaObjetivoDoMes quando não há objetivo ativo no mês', async () => {
+    const servico = montar({
+      habitos: [hab('a')],
+      registros: [{ data: '2026-10-20', habitoId: 'a', feito: true }],
+      estrategiaSequencia: new SequenciaObjetivoDoMes(),
+    })
+    expect(await servico.sequenciaAtual()).toEqual({ sequencia: 0 })
   })
 })
 

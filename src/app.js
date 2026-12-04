@@ -1,6 +1,7 @@
 import cors from 'cors'
 import express from 'express'
 import { ValidadorDeData } from './dominio/ValidadorDeData.js'
+import { SequenciaDiaCompleto } from './estrategias/SequenciaDiaCompleto.js'
 import { FachadaSemeio } from './fachada/FachadaSemeio.js'
 import { rotaNaoEncontrada, tratadorDeErros } from './middlewares/erros.js'
 import { criarRotas } from './rotas/rotas.js'
@@ -10,14 +11,23 @@ import { ServicoDias } from './servicos/ServicoDias.js'
 import { ServicoHabitos } from './servicos/ServicoHabitos.js'
 import { ServicoRegistros } from './servicos/ServicoRegistros.js'
 
-export function criarApp({ armazenamento, relogio, origemPermitida }) {
+export function criarApp({
+  armazenamento,
+  relogio,
+  origemPermitida,
+  estrategiaSequencia = new SequenciaDiaCompleto(),
+}) {
   const validadorDeData = new ValidadorDeData(relogio)
 
   const servicos = {
     habitos: new ServicoHabitos(armazenamento, relogio),
     registros: new ServicoRegistros(armazenamento, validadorDeData),
     dias: new ServicoDias(armazenamento, validadorDeData),
-    acompanhamento: new ServicoAcompanhamento(armazenamento, relogio),
+    acompanhamento: new ServicoAcompanhamento(
+      armazenamento,
+      relogio,
+      estrategiaSequencia,
+    ),
     backup: new ServicoBackup(armazenamento),
   }
 
