@@ -1,12 +1,18 @@
 import { diasDoMes, exigirMes, somarDias } from '../dominio/datas.js'
 import { Habito } from '../dominio/Habito.js'
+import { SequenciaDiaCompleto } from '../estrategias/SequenciaDiaCompleto.js'
 
 const LIMITE_SEQUENCIA = 365
 
 export class ServicoAcompanhamento {
-  constructor(armazenamento, relogio) {
+  constructor(
+    armazenamento,
+    relogio,
+    estrategiaSequencia = new SequenciaDiaCompleto(),
+  ) {
     this.armazenamento = armazenamento
     this.relogio = relogio
+    this.estrategiaSequencia = estrategiaSequencia
   }
 
   async sequenciaAtual() {
@@ -19,16 +25,14 @@ export class ServicoAcompanhamento {
       hoje,
     )
     const feitosPorDia = this.#indexarFeitos(registros)
-    const diaCompleto = (data) => {
-      const feitos = feitosPorDia.get(data)
-      return Boolean(feitos) && ativos.every((h) => feitos.has(h.id))
-    }
+    const diaValido = (data) =>
+      this.estrategiaSequencia.diaValido(data, ativos, feitosPorDia.get(data))
 
     let dia = hoje
-    if (!diaCompleto(dia)) dia = somarDias(dia, -1)
+    if (!diaValido(dia)) dia = somarDias(dia, -1)
 
     let total = 0
-    while (total < LIMITE_SEQUENCIA && diaCompleto(dia)) {
+    while (total < LIMITE_SEQUENCIA && diaValido(dia)) {
       total += 1
       dia = somarDias(dia, -1)
     }
