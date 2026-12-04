@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { criarApp } from '../src/app.js'
 import { ArmazenamentoEmMemoria } from '../src/armazenamento/ArmazenamentoEmMemoria.js'
+import { SequenciaObjetivoDoMes } from '../src/estrategias/SequenciaObjetivoDoMes.js'
 import { BarramentoEventos } from '../src/eventos/BarramentoEventos.js'
 
 describe('API', () => {
@@ -95,5 +96,38 @@ describe('API', () => {
       { evento: 'habito.criado', dados: criado.corpo },
       { evento: 'registro.marcado', dados: marcado.corpo },
     ])
+  })
+
+  it('usa a estrategiaSequencia injetada em criarApp', async () => {
+    const appAlternativo = criarApp({
+      armazenamento: new ArmazenamentoEmMemoria(),
+      relogio: { hoje: () => '2026-11-28' },
+      origemPermitida: '*',
+      estrategiaSequencia: new SequenciaObjetivoDoMes(),
+    })
+    let servidorAlt
+    await new Promise((pronto) => {
+      servidorAlt = appAlternativo.listen(0, pronto)
+    })
+
+    try {
+      const baseAlt = `http://localhost:${servidorAlt.address().port}/api`
+      const pedir = async (metodo, caminho, corpo) => {
+        const resposta = await fetch(`${baseAlt}${caminho}`, {
+          method: metodo,
+          headers: corpo ? { 'Content-Type': 'application/json' } : undefined,
+          body: corpo ? JSON.stringify(corpo) : undefined,
+        })
+        return resposta.json()
+      }
+
+      await pedir('POST', '/habitos', { nome: 'Caminhar', tipo: 'comum' })
+      const objetivo = await pedir('POST', '/habitos', { nome: 'Estudar', tipo: 'objetivo' })
+      await pedir('PUT', `/registros/2026-11-28/${objetivo.id}`, { feito: true })
+
+      expect(await pedir('GET', '/progresso/sequencia')).toEqual({ sequencia: 1 })
+    } finally {
+      servidorAlt.close()
+    }
   })
 })

@@ -1,28 +1,28 @@
 import { Router } from 'express'
 
-export function criarRotas({ habitos, registros, dias, acompanhamento, backup }) {
+export function criarRotas(fachada) {
   const rotas = Router()
 
-  rotas.get('/saude', (req, res) => res.json({ status: 'ok' }))
+  rotas.get('/saude', fachada.saude)
 
-  rotas.get('/habitos', habitos.listar)
-  rotas.post('/habitos', habitos.criar)
-  rotas.put('/habitos/:id', habitos.editar)
-  rotas.post('/habitos/:id/arquivar', habitos.arquivar)
-  rotas.post('/habitos/:id/objetivo', habitos.definirObjetivo)
-  rotas.delete('/habitos/:id', habitos.excluir)
+  rotas.get('/habitos', fachada.listarHabitos)
+  rotas.post('/habitos', fachada.criarHabito)
+  rotas.put('/habitos/:id', fachada.editarHabito)
+  rotas.post('/habitos/:id/arquivar', fachada.arquivarHabito)
+  rotas.post('/habitos/:id/objetivo', fachada.definirObjetivo)
+  rotas.delete('/habitos/:id', fachada.excluirHabito)
 
-  rotas.get('/registros', registros.listar)
-  rotas.put('/registros/:data/:habitoId', registros.marcar)
+  rotas.get('/registros', fachada.listarRegistros)
+  rotas.put('/registros/:data/:habitoId', fachada.marcarRegistro)
 
-  rotas.get('/dias/:data', dias.buscar)
-  rotas.put('/dias/:data', dias.salvar)
+  rotas.get('/dias/:data', fachada.buscarDia)
+  rotas.put('/dias/:data', fachada.salvarDia)
 
-  rotas.get('/progresso/sequencia', acompanhamento.sequencia)
-  rotas.get('/acompanhamento', acompanhamento.mes)
+  rotas.get('/progresso/sequencia', fachada.consultarSequencia)
+  rotas.get('/acompanhamento', fachada.acompanharMes)
 
-  rotas.get('/backup', backup.exportar)
-  rotas.put('/backup', backup.importar)
+  rotas.get('/backup', fachada.exportarBackup)
+  rotas.put('/backup', fachada.importarBackup)
 
   return rotas
 }
