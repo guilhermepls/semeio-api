@@ -4,9 +4,10 @@ import { ErroDeConflito, ErroNaoEncontrado } from '../dominio/erros.js'
 import { Habito } from '../dominio/Habito.js'
 
 export class ServicoHabitos {
-  constructor(armazenamento, relogio) {
+  constructor(armazenamento, relogio, eventos = null) {
     this.armazenamento = armazenamento
     this.relogio = relogio
+    this.eventos = eventos
   }
 
   async listarAtivos() {
@@ -23,8 +24,10 @@ export class ServicoHabitos {
       mes: this.#mesAtual(),
     })
     this.#garantirUnicidade(todos, novo)
-    await this.armazenamento.salvarHabitos([novo.paraDados()])
-    return novo.paraDados()
+    const dados = novo.paraDados()
+    await this.armazenamento.salvarHabitos([dados])
+    this.eventos?.notificar('habito.criado', dados)
+    return dados
   }
 
   async editar(id, { nome, tipo }) {
@@ -37,8 +40,10 @@ export class ServicoHabitos {
     editado.renomear(nome)
 
     this.#garantirUnicidade(todos, editado)
-    await this.armazenamento.salvarHabitos([editado.paraDados()])
-    return editado.paraDados()
+    const dados = editado.paraDados()
+    await this.armazenamento.salvarHabitos([dados])
+    this.eventos?.notificar('habito.editado', dados)
+    return dados
   }
 
   async arquivar(id) {
@@ -46,12 +51,14 @@ export class ServicoHabitos {
     const habito = this.#encontrar(todos, id)
     habito.arquivar()
     await this.armazenamento.salvarHabitos([habito.paraDados()])
+    this.eventos?.notificar('habito.arquivado', { id })
   }
 
   async excluir(id) {
     const existente = await this.armazenamento.buscarHabito(id)
     if (!existente) throw new ErroNaoEncontrado('Hábito não encontrado.')
     await this.armazenamento.removerHabito(id)
+    this.eventos?.notificar('habito.excluido', { id })
   }
 
   async definirObjetivo(id) {
@@ -63,11 +70,13 @@ export class ServicoHabitos {
       .filter((h) => !h.arquivado && h.id !== id && h.ehObjetivoDoMes(mes))
       .map((h) => h.comoComum())
     const promovido = alvo.comoObjetivo(mes)
+    const dados = promovido.paraDados()
 
     await this.armazenamento.salvarHabitos(
-      [...rebaixados, promovido].map((h) => h.paraDados()),
+      [...rebaixados.map((h) => h.paraDados()), dados],
     )
-    return promovido.paraDados()
+    this.eventos?.notificar('habito.objetivoDefinido', dados)
+    return dados
   }
 
   #mesAtual() {

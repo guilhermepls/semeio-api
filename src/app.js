@@ -2,6 +2,7 @@ import cors from 'cors'
 import express from 'express'
 import { ValidadorDeData } from './dominio/ValidadorDeData.js'
 import { SequenciaDiaCompleto } from './estrategias/SequenciaDiaCompleto.js'
+import { BarramentoEventos } from './eventos/BarramentoEventos.js'
 import { FachadaSemeio } from './fachada/FachadaSemeio.js'
 import { rotaNaoEncontrada, tratadorDeErros } from './middlewares/erros.js'
 import { criarRotas } from './rotas/rotas.js'
@@ -15,13 +16,14 @@ export function criarApp({
   armazenamento,
   relogio,
   origemPermitida,
+  eventos = new BarramentoEventos(),
   estrategiaSequencia = new SequenciaDiaCompleto(),
 }) {
   const validadorDeData = new ValidadorDeData(relogio)
 
   const servicos = {
-    habitos: new ServicoHabitos(armazenamento, relogio),
-    registros: new ServicoRegistros(armazenamento, validadorDeData),
+    habitos: new ServicoHabitos(armazenamento, relogio, eventos),
+    registros: new ServicoRegistros(armazenamento, validadorDeData, eventos),
     dias: new ServicoDias(armazenamento, validadorDeData),
     acompanhamento: new ServicoAcompanhamento(
       armazenamento,
